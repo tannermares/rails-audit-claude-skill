@@ -1,335 +1,132 @@
 # Rails Security Audit Checklist
 
-Comprehensive security checklist for Ruby on Rails applications.
+Grep patterns and severity classifications for Rails security auditing.
 
-## OWASP Top 10 for Rails
+## 1. SQL Injection
 
-### 1. Injection (SQL, Command, etc.)
+Grep patterns:
+- `\.where\(["'].*#\{` — string interpolation in where clause
+- `execute\(` or `connection.execute` — raw SQL execution
+- `find_by_sql\(.*#\{` — interpolation in raw SQL
 
-#### What to Look For:
-```ruby
-# VULNERABLE - SQL Injection
-User.where("email = '#{params[:email]}'")
-Post.where("title LIKE '%#{params[:search]}%'")
+Severity: CRITICAL
 
-# SAFE - Parameterized queries
-User.where("email = ?", params[:email])
-User.where(email: params[:email])
-Post.where("title LIKE ?", "%#{params[:search]}%")
-```
+## 2. Cross-Site Scripting (XSS)
 
-#### Files to Check:
-- `app/models/**/*.rb` - Look for `.where()` with string interpolation
-- `app/controllers/**/*.rb` - Check for raw SQL
-- Search patterns: `\.where\(["'].*#\{`, `execute\(`, `connection.execute`
+Grep patterns:
+- `\.html_safe` — marks string as safe, bypasses escaping
+- `\braw\s` — raw output in ERB
+- `<%==` — unescaped ERB output
 
-### 2. Broken Authentication
+Files to check: `app/views/**/*.erb`
 
-#### What to Look For:
-- Weak password requirements
-- No account lockout after failed attempts
-- Sessions don't expire
-- No secure password reset flow
-- Predictable session IDs
+Severity: CRITICAL if user input flows in, MEDIUM if static content
 
-```ruby
-# CHECK: config/initializers/devise.rb (if using Devise)
-config.password_length = 8..128  # Should be at least 12
-config.lock_strategy = :failed_attempts  # Should be enabled
-config.maximum_attempts = 5
-config.unlock_strategy = :time
-config.timeout_in = 30.minutes  # Sessions should expire
-```
+## 3. Mass Assignment
 
-#### Files to Check:
-- `config/initializers/devise.rb`
-- `app/models/user.rb` - Custom authentication logic
-- `app/controllers/sessions_controller.rb`
-- `config/initializers/session_store.rb`
+Grep patterns:
+- `\.create\(params\[` or `\.update\(params\[` without `.permit`
+- `\.new\(params\[` without strong parameters
 
-### 3. Sensitive Data Exposure
+Check: all controller actions should use `params.require(:model).permit(:fields)`
 
-#### What to Look For:
-```ruby
-# VULNERABLE - Secrets in code
-API_KEY = 'sk_live_abc123xyz'
-database_password = 'mypassword123'
+Severity: HIGH
 
-# SAFE - Use credentials or environment variables
-API_KEY = Rails.application.credentials.api_key
-database_password = ENV['DATABASE_PASSWORD']
-```
+## 4. Authentication & Session
 
-#### Files to Check:
-- `config/database.yml` - No hardcoded passwords
-- `config/secrets.yml` - Should not exist (use credentials)
-- `.env` files - Should be in .gitignore
-- Check git history: `git log -p | grep -i password`
+Check:
+- Devise config: `password_length` (should be >=12), `lock_strategy`, `maximum_attempts`, `timeout_in`
+- Session expiration configured
+- `config/initializers/session_store.rb` for secure settings
 
-#### Grep Patterns:
-- `password.*=.*["']`
-- `api_key.*=.*["']`
-- `secret.*=.*["']`
-- `token.*=.*["']`
+Severity: HIGH for weak passwords/no lockout, MEDIUM for missing timeout
 
-### 4. XML External Entities (XXE)
+## 5. CSRF Protection
 
-#### What to Look For:
-```ruby
-# VULNERABLE
-doc = Nokogiri::XML(params[:xml])
+Grep patterns:
+- `skip_before_action :verify_authenticity_token` — CSRF bypass (red flag)
+- `protect_from_forgery` should be in ApplicationController
 
-# SAFER - Disable external entities
-doc = Nokogiri::XML(params[:xml]) { |config| config.nonet.noent }
-```
+Severity: CRITICAL for disabled CSRF
 
-### 5. Broken Access Control
+## 6. Sensitive Data Exposure
 
-#### What to Look For:
-```ruby
-# VULNERABLE - No authorization check
-def destroy
-  @post = Post.find(params[:id])
-  @post.destroy
-  redirect_to posts_path
-end
+Grep patterns:
+- `password.*=.*["']` — hardcoded passwords
+- `api_key.*=.*["']` — hardcoded API keys
+- `secret.*=.*["']` — hardcoded secrets
+- `token.*=.*["']` — hardcoded tokens
 
-# SAFE - With authorization
-def destroy
-  @post = current_user.posts.find(params[:id])  # Scoped to user
-  # OR
-  @post = Post.find(params[:id])
-  authorize @post  # Using Pundit
-  @post.destroy
-  redirect_to posts_path
-end
-```
+Files to check:
+- `.env` files committed to repo (should be in .gitignore)
+- `config/secrets.yml` (should not exist, use credentials)
+- `config/database.yml` for hardcoded passwords
 
-#### Files to Check:
-- All controller actions - Should have authorization
-- Look for `Post.find` without scoping or authorization
-- Check for Pundit policies or CanCanCan abilities
+Severity: CRITICAL for hardcoded secrets, HIGH for exposed config
 
-### 6. Security Misconfiguration
+## 7. Insecure Deserialization
 
-#### What to Check:
+Grep patterns:
+- `Marshal\.load` — unsafe deserialization
+- `YAML\.load\b` — should be `YAML.safe_load`
 
-```ruby
-# config/environments/production.rb
-config.force_ssl = true  # Should be true
-config.log_level = :info  # Not :debug
-config.consider_all_requests_local = false  # Should be false
+Severity: CRITICAL
 
-# config/initializers/cookies_serializer.rb
-Rails.application.config.action_dispatch.cookies_serializer = :json  # Not :marshal
+## 8. Security Misconfiguration
 
-# config/application.rb
-config.action_dispatch.default_headers = {
-  'X-Frame-Options' => 'SAMEORIGIN',
-  'X-Content-Type-Options' => 'nosniff',
-  'X-XSS-Protection' => '1; mode=block',
-  'Strict-Transport-Security' => 'max-age=31536000; includeSubDomains'
-}
-```
+Check in `config/environments/production.rb`:
+- `force_ssl = true`
+- `log_level = :info` (not `:debug`)
+- `consider_all_requests_local = false`
 
-#### Files to Check:
-- `config/environments/production.rb`
-- `config/environments/development.rb` - No production secrets
-- `config/initializers/*.rb`
+Check `config/application.rb` for security headers:
+- `X-Frame-Options`, `X-Content-Type-Options`, `X-XSS-Protection`, `Strict-Transport-Security`
 
-### 7. Cross-Site Scripting (XSS)
+Severity: HIGH for missing SSL/debug in prod, MEDIUM for missing headers
 
-#### What to Look For:
-```erb
-<!-- VULNERABLE -->
-<%= raw @post.content %>
-<%= @post.title.html_safe %>
-<%== @user.bio %>
+## 9. Broken Access Control
 
-<!-- SAFE - Escaped by default -->
-<%= @post.content %>
+Grep patterns:
+- `\.find\(params\[` — check for authorization (scoping to `current_user` or Pundit `authorize`)
+- Controller actions without `before_action :authenticate` or similar
 
-<!-- SAFE - When HTML is needed, sanitize -->
-<%= sanitize @post.content %>
-```
+Severity: HIGH
 
-#### Files to Check:
-- `app/views/**/*.erb` - Look for `raw`, `.html_safe`, `<%==`
-- Grep patterns: `<%==`, `\.html_safe`, `\braw\s`
+## 10. Dependencies
 
-### 8. Insecure Deserialization
+Commands:
+- `bundle audit check --update` (if bundler-audit available)
+- `bundle outdated`
 
-#### What to Look For:
-```ruby
-# VULNERABLE
-data = Marshal.load(params[:data])
-data = YAML.load(params[:yaml])
+Severity: HIGH for known CVEs, MEDIUM for outdated gems
 
-# SAFER
-data = JSON.parse(params[:json])
-data = YAML.safe_load(params[:yaml])
-```
+## 11. File Uploads
 
-### 9. Using Components with Known Vulnerabilities
+Check for:
+- File size validation
+- Content type validation (allowlist, not blocklist)
+- Files stored outside web root
+- Filename sanitization
 
-#### What to Check:
-```bash
-# Check for outdated gems with vulnerabilities
-bundle audit check
+Severity: HIGH for unrestricted uploads
 
-# Check for outdated gems
-bundle outdated
-```
+## 12. Rate Limiting
 
-#### Files to Check:
-- `Gemfile.lock` - Compare against Ruby Advisory Database
-- Run: `gem install bundler-audit && bundle audit`
+Check for `rack-attack` or similar in Gemfile and `config/initializers/`
 
-### 10. Insufficient Logging & Monitoring
-
-#### What to Check:
-```ruby
-# GOOD - Log important security events
-Rails.logger.warn "Failed login attempt for #{params[:email]}"
-Rails.logger.info "User #{current_user.id} accessed sensitive data"
-
-# Log authentication/authorization failures
-# Log input validation failures
-# Log backend TLS failures
-```
-
-## Additional Rails-Specific Checks
-
-### Mass Assignment
-
-```ruby
-# VULNERABLE - No strong parameters (Rails 3 style)
-User.create(params[:user])
-
-# SAFE - Strong parameters (Rails 4+)
-def user_params
-  params.require(:user).permit(:name, :email)
-end
-
-User.create(user_params)
-```
-
-### CSRF Protection
-
-```ruby
-# app/controllers/application_controller.rb
-protect_from_forgery with: :exception  # Should be enabled
-
-# Check for actions that skip CSRF (should be rare)
-skip_before_action :verify_authenticity_token  # RED FLAG
-```
-
-### File Upload Security
-
-```ruby
-# CHECK: File upload validations
-validates :avatar, file_size: { less_than: 5.megabytes }
-validates :avatar, file_content_type: {
-  allow: ['image/jpeg', 'image/png', 'image/gif']
-}
-
-# Uploaded files should not be executable
-# Files should be stored outside web root
-# File names should be sanitized
-```
-
-### Secure Headers
-
-```ruby
-# config/initializers/secure_headers.rb
-SecureHeaders::Configuration.default do |config|
-  config.x_frame_options = "DENY"
-  config.x_content_type_options = "nosniff"
-  config.x_xss_protection = "1; mode=block"
-  config.hsts = "max-age=31536000; includeSubDomains"
-  config.csp = {
-    default_src: %w('self'),
-    script_src: %w('self' 'unsafe-inline'),
-    style_src: %w('self' 'unsafe-inline')
-  }
-end
-```
-
-### Rate Limiting
-
-```ruby
-# Should have rate limiting on sensitive endpoints
-# Check for gems like: rack-attack, rack-throttle
-
-# config/initializers/rack_attack.rb
-Rack::Attack.throttle('login/ip', limit: 5, period: 60.seconds) do |req|
-  req.ip if req.path == '/login' && req.post?
-end
-```
-
-## Security Scanning Commands
-
-```bash
-# Brakeman - Rails security scanner
-gem install brakeman
-brakeman -A -q
-
-# Bundle Audit - Check for vulnerable gems
-gem install bundler-audit
-bundle audit check --update
-
-# Check for secrets in git history
-git secrets --scan-history
-
-# Find potential secrets in code
-grep -r "password.*=" app/
-grep -r "api_key.*=" app/
-grep -r "secret.*=" app/
-```
+Severity: MEDIUM for missing rate limiting on auth endpoints
 
 ## Files That Should Be in .gitignore
 
 ```
-.env
-.env.*
-config/master.key
-config/credentials/*.key
-/config/database.yml (if contains passwords)
-/coverage/
-/tmp/
-/log/*.log
-.DS_Store
+.env, .env.*, config/master.key, config/credentials/*.key, /coverage/, /tmp/, /log/*.log
 ```
 
-## Security Severity Levels
+## Severity Summary
 
-### CRITICAL (Fix Immediately)
-- SQL injection vulnerabilities
-- XSS vulnerabilities in user input
-- Authentication bypass
-- Hardcoded secrets in git history
-- Remote code execution vulnerabilities
-- Missing CSRF protection
-
-### HIGH (Fix This Week)
-- Missing authorization checks
-- Insecure deserialization
-- Outdated gems with known vulnerabilities
-- Weak password requirements
-- Missing secure headers
-- Logging sensitive data
-
-### MEDIUM (Fix This Sprint)
-- No rate limiting
-- Missing input validation
-- Insecure file upload handling
-- No account lockout mechanism
-- Debug mode enabled in production
-- Verbose error messages exposing system info
-
-### LOW (Fix When Convenient)
-- Missing security headers (non-critical)
-- Outdated gems (no known vulnerabilities)
-- Insufficient logging
-- No session timeout
-- Weak cookie settings
+| Level | Examples |
+|-------|---------|
+| CRITICAL | SQL injection, XSS with user input, hardcoded secrets, CSRF disabled, unsafe deserialization, RCE |
+| HIGH | Missing authorization, weak auth config, outdated gems with CVEs, missing strong params, unrestricted uploads |
+| MEDIUM | No rate limiting, missing input validation, debug in prod, verbose errors, missing security headers |
+| LOW | Missing non-critical headers, outdated gems (no CVEs), insufficient logging, weak cookie settings |
