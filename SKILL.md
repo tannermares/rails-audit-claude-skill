@@ -31,6 +31,7 @@ Detect the following from `Gemfile`, config files, and project structure:
 Gather metrics: model/controller/service/test file counts, LOC.
 
 ## Phase 2: Coding Standards Audit
+> Sources: `coding-standards-reference.md` (contains per-section URLs)
 
 Reference: `coding-standards-reference.md`
 
@@ -50,6 +51,7 @@ Reference: `coding-standards-reference.md`
 - Controllers with too many actions
 
 ## Phase 3: Testing Audit
+> Sources: [Rails Testing Guide](https://guides.rubyonrails.org/testing.html) | [RSpec Style Guide](https://rspec.rubystyle.guide)
 
 - Detect framework (RSpec/Minitest), look for SimpleCov config
 - Calculate test coverage if reports exist
@@ -60,6 +62,7 @@ Reference: `coding-standards-reference.md`
 - Check for FactoryBot/fixtures usage
 
 ## Phase 4: Security Audit
+> Sources: `security-checklist.md` (contains per-section URLs) | [Rails Security Guide](https://guides.rubyonrails.org/security.html) | [OWASP Top 10](https://owasp.org/Top10/)
 
 Reference: `security-checklist.md`
 
@@ -92,6 +95,7 @@ Reference: `security-checklist.md`
 - Check for outdated gems with known vulnerabilities
 
 ## Phase 5: Architecture Audit
+> Sources: [Thoughtbot Guides](https://github.com/thoughtbot/guides) | [Ruby Style Guide](https://rubystyle.guide)
 
 - Directory structure: proper use of `app/services/`, `app/queries/`, `app/forms/`
 - Design patterns: service objects, query objects, form objects, presenters
@@ -101,6 +105,7 @@ Reference: `security-checklist.md`
 - API design (if applicable): RESTful endpoints, versioning, serialization
 
 ## Phase 6: Performance Audit
+> Sources: [Bullet](https://github.com/flyerhzm/bullet) | [Active Record Query Interface](https://guides.rubyonrails.org/active_record_querying.html)
 
 - N+1 queries: `.all` followed by association access without `.includes`
 - Missing database indexes (especially on foreign keys and frequently queried columns)

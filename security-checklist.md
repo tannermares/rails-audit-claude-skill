@@ -1,8 +1,10 @@
 # Rails Security Audit Checklist
+> Primary sources: [Rails Security Guide](https://guides.rubyonrails.org/security.html) | [OWASP Top 10 (2021)](https://owasp.org/Top10/)
 
 Grep patterns and severity classifications for Rails security auditing.
 
 ## 1. SQL Injection
+> Sources: [OWASP SQL Injection](https://owasp.org/www-community/attacks/SQL_Injection) | [Rails Security Guide](https://guides.rubyonrails.org/security.html)
 
 Grep patterns:
 - `\.where\(["'].*#\{` — string interpolation in where clause
@@ -12,6 +14,7 @@ Grep patterns:
 Severity: CRITICAL
 
 ## 2. Cross-Site Scripting (XSS)
+> Sources: [OWASP XSS Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html) | [Rails Security Guide](https://guides.rubyonrails.org/security.html)
 
 Grep patterns:
 - `\.html_safe` — marks string as safe, bypasses escaping
@@ -23,6 +26,7 @@ Files to check: `app/views/**/*.erb`
 Severity: CRITICAL if user input flows in, MEDIUM if static content
 
 ## 3. Mass Assignment
+> Sources: [OWASP Mass Assignment](https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html) | [Action Controller Overview](https://guides.rubyonrails.org/action_controller_overview.html)
 
 Grep patterns:
 - `\.create\(params\[` or `\.update\(params\[` without `.permit`
@@ -33,6 +37,7 @@ Check: all controller actions should use `params.require(:model).permit(:fields)
 Severity: HIGH
 
 ## 4. Authentication & Session
+> Sources: [OWASP Authentication Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) | [Devise](https://github.com/heartcombo/devise)
 
 Check:
 - Devise config: `password_length` (should be >=12), `lock_strategy`, `maximum_attempts`, `timeout_in`
@@ -42,6 +47,7 @@ Check:
 Severity: HIGH for weak passwords/no lockout, MEDIUM for missing timeout
 
 ## 5. CSRF Protection
+> Sources: [OWASP CSRF Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) | [Rails Security Guide](https://guides.rubyonrails.org/security.html)
 
 Grep patterns:
 - `skip_before_action :verify_authenticity_token` — CSRF bypass (red flag)
@@ -50,6 +56,7 @@ Grep patterns:
 Severity: CRITICAL for disabled CSRF
 
 ## 6. Sensitive Data Exposure
+> Sources: [OWASP Cryptographic Failures](https://owasp.org/Top10/A02_2021-Cryptographic_Failures/) | [Rails Security Guide](https://guides.rubyonrails.org/security.html)
 
 Grep patterns:
 - `password.*=.*["']` — hardcoded passwords
@@ -65,6 +72,7 @@ Files to check:
 Severity: CRITICAL for hardcoded secrets, HIGH for exposed config
 
 ## 7. Insecure Deserialization
+> Sources: [OWASP Deserialization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html) | [OWASP Software and Data Integrity Failures](https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/)
 
 Grep patterns:
 - `Marshal\.load` — unsafe deserialization
@@ -73,6 +81,7 @@ Grep patterns:
 Severity: CRITICAL
 
 ## 8. Security Misconfiguration
+> Sources: [OWASP Security Misconfiguration](https://owasp.org/Top10/A05_2021-Security_Misconfiguration/) | [Configuring Rails](https://guides.rubyonrails.org/configuring.html)
 
 Check in `config/environments/production.rb`:
 - `force_ssl = true`
@@ -85,6 +94,7 @@ Check `config/application.rb` for security headers:
 Severity: HIGH for missing SSL/debug in prod, MEDIUM for missing headers
 
 ## 9. Broken Access Control
+> Sources: [OWASP Broken Access Control](https://owasp.org/Top10/A01_2021-Broken_Access_Control/) | [Pundit](https://github.com/varvet/pundit)
 
 Grep patterns:
 - `\.find\(params\[` — check for authorization (scoping to `current_user` or Pundit `authorize`)
@@ -93,6 +103,7 @@ Grep patterns:
 Severity: HIGH
 
 ## 10. Dependencies
+> Sources: [bundler-audit](https://github.com/rubysec/bundler-audit) | [Ruby Advisory Database](https://github.com/rubysec/ruby-advisory-db)
 
 Commands:
 - `bundle audit check --update` (if bundler-audit available)
@@ -101,6 +112,7 @@ Commands:
 Severity: HIGH for known CVEs, MEDIUM for outdated gems
 
 ## 11. File Uploads
+> Sources: [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) | [Active Storage Guide](https://guides.rubyonrails.org/active_storage_overview.html)
 
 Check for:
 - File size validation
@@ -111,6 +123,7 @@ Check for:
 Severity: HIGH for unrestricted uploads
 
 ## 12. Rate Limiting
+> Sources: [rack-attack](https://github.com/rack/rack-attack) | [OWASP Denial of Service Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html)
 
 Check for `rack-attack` or similar in Gemfile and `config/initializers/`
 
